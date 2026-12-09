@@ -1,383 +1,543 @@
+<div align="center">
+
 # Enterprise Document Intelligence
 
 ### AI-Powered Document Processing, Semantic Search & Intelligent Knowledge Retrieval
 
-<p align="center">
+*Transforming unstructured documents into searchable, context-aware knowledge.*
 
-**Transforming Unstructured Documents into Searchable, Context-Aware Knowledge**
+<br/>
 
-</p>
+![Status](https://img.shields.io/badge/status-active-success)
+![Python](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/backend-FastAPI-009688?logo=fastapi&logoColor=white)
+![React](https://img.shields.io/badge/frontend-React-61DAFB?logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/language-TypeScript-3178C6?logo=typescript&logoColor=white)
+![Vite](https://img.shields.io/badge/build-Vite-646CFF?logo=vite&logoColor=white)
+![LangChain](https://img.shields.io/badge/orchestration-LangChain-1C3C3C)
+![FAISS](https://img.shields.io/badge/vector%20store-FAISS-0467DF)
+![Gemini](https://img.shields.io/badge/LLM-Google%20Gemini-4285F4?logo=google&logoColor=white)
+![License](https://img.shields.io/badge/license-MIT-blue)
 
----
+[Live Demo](https://ai-document-chat-rag.vercel.app) · [Report a Bug](../../issues) · [Request a Feature](../../issues)
 
-## Overview
-
-Enterprise Document Intelligence is an AI-powered document analysis and knowledge retrieval platform built using Retrieval-Augmented Generation (RAG), Large Language Models (LLMs), semantic embeddings, and vector search technologies.
-
-The platform enables users to upload PDF documents, extract meaningful information, process document content, and interact with their documents through natural-language queries.
-
-By integrating Google Gemini, FAISS, and FastAPI, the system retrieves relevant document context and generates intelligent, context-aware responses.
-
-The primary objective is to simplify document analysis, reduce manual information retrieval, and make large collections of documents more accessible through conversational AI.
-
-## Key Features
-
-- **Document Upload:** Upload PDF documents for automated processing and analysis.
-- **Text Extraction:** Extract meaningful textual information from uploaded documents.
-- **Document Processing:** Clean, preprocess, and divide extracted content into manageable chunks.
-- **Semantic Embeddings:** Convert text chunks into numerical vector representations.
-- **Vector Search:** Store and retrieve relevant information using FAISS.
-- **Intelligent Question Answering:** Generate context-aware responses using Google Gemini.
-- **Context Retrieval:** Retrieve relevant document passages based on user queries.
-- **AI Document Summarization:** Generate concise summaries of document content.
-- **Natural Language Interaction:** Communicate with documents using conversational queries.
-- **Interactive Interface:** Access document intelligence capabilities through a React-based frontend.
+</div>
 
 ---
 
-## System Architecture
+## Table of Contents
 
-The following architecture illustrates the complete document processing and Retrieval-Augmented Generation workflow.
+1. [Overview](#1-overview)
+2. [Key Features](#2-key-features)
+3. [System Architecture](#3-system-architecture)
+4. [RAG Pipeline](#4-rag-pipeline)
+5. [Document Ingestion Flow](#5-document-ingestion-flow)
+6. [Question-Answering Lifecycle](#6-question-answering-lifecycle)
+7. [Tech Stack](#7-tech-stack)
+8. [Project Structure](#8-project-structure)
+9. [Getting Started](#9-getting-started)
+10. [Configuration](#10-configuration)
+11. [API Reference](#11-api-reference)
+12. [Usage Examples](#12-usage-examples)
+13. [Design Decisions](#13-design-decisions)
+14. [Deployment](#14-deployment)
+15. [Roadmap](#15-roadmap)
+16. [Contributing](#16-contributing)
+17. [Security & Privacy](#17-security--privacy)
+18. [License](#18-license)
+19. [Author](#19-author)
+
+---
+
+## 1. Overview
+
+**Enterprise Document Intelligence** is an AI-powered document intelligence platform built on **Retrieval-Augmented Generation (RAG)**. It lets users upload documents, such as PDFs, and then ask questions in natural language. The system finds the most relevant passages using **semantic search** over **vector embeddings** and uses a **Large Language Model** to produce accurate, grounded answers.
+
+### Problem Statement
+
+- Organizations hold large volumes of unstructured documents: contracts, reports, policies, manuals, and research papers.
+- Keyword search misses meaning, and reading long documents is slow.
+- Plain LLMs can hallucinate because they do not know your private documents.
+
+### Solution
+
+The platform combines document parsing, chunking, **embeddings**, a **FAISS vector database**, and **Google Gemini** inside a **LangChain** pipeline. Answers are generated only from retrieved document context, which keeps responses relevant and traceable. A **FastAPI** backend serves the pipeline to a **React + TypeScript** frontend.
+
+---
+
+## 2. Key Features
+
+| Capability | Description |
+|---|---|
+| **Document Upload** | Upload PDF documents and process them automatically. |
+| **Chat with Documents** | Ask natural-language questions and get answers grounded in your files. |
+| **Semantic Search** | Finds passages by meaning, not just matching keywords. |
+| **RAG Pipeline** | Retrieval plus generation reduces hallucinations and improves accuracy. |
+| **Vector Search with FAISS** | Fast similarity search over document embeddings. |
+| **Model Fallback Handling** | Resilient LLM calls with fallback behavior for Gemini models. |
+| **Source-Aware Answers** | Responses are based on retrieved chunks from the uploaded content. |
+| **Modern Web UI** | Responsive React + TypeScript interface built with Vite. |
+| **REST API** | FastAPI endpoints with automatic OpenAPI documentation. |
+
+---
+
+## 3. System Architecture
+
+### 3.1 High-Level Block Diagram
+
+```mermaid
+flowchart LR
+    U([👤 User]) --> FE
+
+    subgraph PRES [Presentation Layer]
+        FE[React + TypeScript Frontend<br/>Upload · Chat · Answer Viewer]
+    end
+
+    subgraph APP [Application Layer]
+        API[FastAPI Backend<br/>Routing · Validation · CORS]
+        PIPE[RAG Pipeline<br/>LangChain]
+    end
+
+    subgraph AI [Intelligence Layer]
+        EMB[Embedding Model]
+        LLM[(Google Gemini LLM)]
+    end
+
+    subgraph DATA [Data Layer]
+        VS[(FAISS Vector Store)]
+        DOCS[(Uploaded Documents)]
+    end
+
+    FE <-->|HTTPS / JSON| API
+    API --> PIPE
+    PIPE <--> EMB
+    PIPE <--> VS
+    PIPE <--> LLM
+    API --> DOCS
+```
+
+### 3.2 Layered View (Text Diagram)
+
+```text
+┌──────────────────────────────────────────────────────────────────┐
+│                        PRESENTATION LAYER                        │
+│    React  ·  TypeScript  ·  Vite  ·  Upload  ·  Chat Interface   │
+└───────────────────────────────┬──────────────────────────────────┘
+                                │  REST / JSON
+┌───────────────────────────────▼──────────────────────────────────┐
+│                         APPLICATION LAYER                        │
+│     FastAPI  ·  Pydantic Validation  ·  Error Handling  ·  CORS  │
+└───────────────────────────────┬──────────────────────────────────┘
+                                │
+┌───────────────────────────────▼──────────────────────────────────┐
+│                          RAG PIPELINE LAYER                      │
+│   Loader → Splitter → Embedder → Retriever → Prompt → LLM        │
+└───────────────┬──────────────────────────────────┬───────────────┘
+                │                                  │
+┌───────────────▼──────────────┐   ┌───────────────▼───────────────┐
+│        VECTOR STORE          │   │          LLM PROVIDER         │
+│        FAISS Index           │   │          Google Gemini        │
+└──────────────────────────────┘   └───────────────────────────────┘
+```
+
+### 3.3 Component Responsibilities
+
+| Component | Responsibility |
+|---|---|
+| **Frontend** | File upload, chat UI, and rendering of answers. |
+| **FastAPI Backend** | Exposes endpoints, validates input, manages the pipeline. |
+| **Document Loader** | Extracts raw text from uploaded files. |
+| **Text Splitter** | Breaks text into overlapping, context-preserving chunks. |
+| **Embedding Model** | Converts chunks and queries into numerical vectors. |
+| **FAISS Vector Store** | Stores vectors and performs fast similarity search. |
+| **Gemini LLM** | Generates the final answer from the retrieved context. |
+
+---
+
+## 4. RAG Pipeline
+
+Retrieval-Augmented Generation grounds the model in your own data instead of relying on its memory.
 
 ```mermaid
 flowchart TD
-
-    A(["USER"]) --> B["React Frontend"]
-
-    B --> C["FastAPI Backend"]
-
-    C --> D["Document Upload"]
-
-    D --> E["PDF Processing"]
-
-    E --> F["Text Extraction"]
-
-    F --> G["Text Cleaning & Preprocessing"]
-
-    G --> H["Text Chunking"]
-
-    H --> I["Embedding Generation"]
-
-    I --> J[("FAISS Vector Database")]
-
-    K(["User Query"]) --> B
-
-    B --> C
-
-    C --> L["Query Processing"]
-
-    L --> M["Query Embedding"]
-
-    M --> N["Semantic Similarity Search"]
-
-    J --> N
-
-    N --> O["Relevant Context Retrieval"]
-
-    O --> P["Prompt Construction"]
-
-    P --> Q["Google Gemini LLM"]
-
-    Q --> R["Context-Aware Response Generation"]
-
-    R --> S["Response Processing"]
-
-    S --> C
-
-    C --> B
-
-    B --> T(["ANSWER DISPLAY"])
-
-    style A fill:#164e63,color:#ffffff,stroke:#0891b2
-    style K fill:#164e63,color:#ffffff,stroke:#0891b2
-    style T fill:#166534,color:#ffffff,stroke:#22c55e
-    style J fill:#312e81,color:#ffffff,stroke:#818cf8
-    style Q fill:#713f12,color:#ffffff,stroke:#eab308
+    A([User Question]) --> B[Embed Question]
+    B --> C[Similarity Search in FAISS]
+    C --> D[Retrieve Top-K Relevant Chunks]
+    D --> E[Build Prompt:<br/>Question + Retrieved Context]
+    E --> F[Gemini LLM Generates Answer]
+    F --> G{Answer Grounded<br/>in Context?}
+    G -->|Insufficient context| H[Respond: Information not found in document]
+    G -->|Grounded| I([Final Answer to User])
 ```
 
-## How the System Works
+### Pipeline Stages
 
-The application follows a structured RAG pipeline consisting of two primary workflows.
-
-### 1. Document Ingestion Pipeline
-
-This pipeline converts uploaded documents into searchable vector representations.
-
-1. **Document Upload:** The user uploads a PDF through the React interface.
-2. **Text Extraction:** The backend extracts textual content from the uploaded document.
-3. **Preprocessing:** Extracted text is cleaned and prepared for further processing.
-4. **Text Chunking:** Large documents are divided into smaller, manageable text segments.
-5. **Embedding Generation:** Each text segment is converted into a numerical vector using an embedding model.
-6. **Vector Indexing:** Generated embeddings are stored and indexed using FAISS.
-
-### 2. Query and Retrieval Pipeline
-
-This pipeline retrieves relevant document information and generates responses.
-
-1. **User Query:** The user submits a question in natural language.
-2. **Query Processing:** The backend processes the incoming question.
-3. **Query Embedding:** The question is converted into a vector representation.
-4. **Semantic Search:** FAISS searches for document chunks that are semantically similar to the query.
-5. **Context Retrieval:** Relevant document content is retrieved from the vector index.
-6. **Prompt Construction:** The retrieved context and user question are combined into a prompt.
-7. **LLM Processing:** Google Gemini processes the prompt and generates a response.
-8. **Response Generation:** The generated answer is returned through the FastAPI backend.
-9. **Result Display:** The React frontend displays the response to the user.
+```text
+┌──────────────┐   ┌──────────────┐   ┌──────────────┐   ┌──────────────┐   ┌──────────────┐
+│   1. Embed   │ → │  2. Search   │ → │ 3. Retrieve  │ → │  4. Prompt   │ → │  5. Generate │
+│ ──────────── │   │ ──────────── │   │ ──────────── │   │ ──────────── │   │ ──────────── │
+│ Convert the  │   │ Compare with │   │ Select the   │   │ Combine the  │   │ LLM writes a │
+│ question to  │   │ stored chunk │   │ most relevant│   │ question and │   │ grounded     │
+│ a vector     │   │ vectors      │   │ chunks       │   │ context      │   │ answer       │
+└──────────────┘   └──────────────┘   └──────────────┘   └──────────────┘   └──────────────┘
+```
 
 ---
 
-## Technology Stack
+## 5. Document Ingestion Flow
 
-| Category | Technologies |
+```mermaid
+flowchart LR
+    A([Upload PDF]) --> B[Validate File]
+    B --> C[Extract Text]
+    C --> D[Clean & Normalize]
+    D --> E[Split into Chunks<br/>with Overlap]
+    E --> F[Generate Embeddings]
+    F --> G[(Store in FAISS Index)]
+    G --> H([Ready for Questions])
+```
+
+| Stage | Purpose |
 |---|---|
-| Programming Language | Python |
-| Frontend | React |
-| Backend | FastAPI |
-| Large Language Model | Google Gemini |
-| AI Architecture | Retrieval-Augmented Generation |
-| Vector Database | FAISS |
-| AI Techniques | Embeddings, Semantic Search |
-| Document Processing | PDF Text Extraction |
-| API Development | REST APIs |
-| Version Control | Git, GitHub |
+| **Validate** | Check file type and size before processing. |
+| **Extract** | Read raw text from the document. |
+| **Chunk** | Split into overlapping segments so context is not lost at boundaries. |
+| **Embed** | Convert each chunk into a dense vector representation. |
+| **Index** | Store vectors in FAISS for fast retrieval. |
 
-## Project Structure
+---
+
+## 6. Question-Answering Lifecycle
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant U as User
+    participant F as React Frontend
+    participant A as FastAPI Backend
+    participant R as RAG Pipeline
+    participant V as FAISS Index
+    participant L as Gemini LLM
+
+    U->>F: Upload document
+    F->>A: POST /api/upload
+    A->>R: Parse, chunk, embed
+    R->>V: Store vectors
+    A-->>F: Upload complete
+
+    U->>F: Ask a question
+    F->>A: POST /api/chat
+    A->>R: Run retrieval chain
+    R->>V: Similarity search
+    V-->>R: Top-K chunks
+    R->>L: Question + context
+    L-->>R: Grounded answer
+    R-->>A: Answer
+    A-->>F: JSON response
+    F-->>U: Display answer
+```
+
+---
+
+## 7. Tech Stack
+
+| Layer | Technology |
+|---|---|
+| **Backend Language** | Python |
+| **Backend Framework** | FastAPI, Uvicorn |
+| **AI Orchestration** | LangChain |
+| **LLM Provider** | Google Gemini |
+| **Embeddings** | Gemini / sentence embedding model |
+| **Vector Database** | FAISS |
+| **Frontend** | React, TypeScript, Vite |
+| **Validation** | Pydantic |
+| **Hosting** | Vercel (frontend), configurable for backend |
+
+---
+
+## 8. Project Structure
 
 ```text
-Enterprise-Document-Intelligence/
+enterprise-document-intelligence/
 │
-├── backend/
-│   ├── API endpoints
-│   ├── Document processing
-│   ├── RAG pipeline
-│   ├── Embedding generation
-│   └── LLM integration
+├── backend/                  # FastAPI application and RAG pipeline
+│   ├── main.py               # App entry point
+│   ├── rag/                  # Loading, chunking, embeddings, retrieval
+│   ├── routes/               # API route handlers
+│   ├── requirements.txt      # Python dependencies
+│   └── .env                  # Environment variables (not committed)
 │
-├── frontend/
-│   ├── React components
-│   ├── User interface
-│   ├── Document upload
-│   └── Chat interface
+├── frontend/                 # React + TypeScript + Vite application
+│   ├── src/
+│   │   ├── components/       # Upload, chat, and message components
+│   │   ├── services/         # API client
+│   │   └── App.tsx
+│   ├── index.html
+│   └── package.json
 │
 ├── .gitignore
-│
 └── README.md
 ```
 
-*The folder descriptions above represent the logical responsibilities of each component.*
+> **Note:** Adjust the names above to match your actual folders and files.
 
 ---
 
-## Installation and Setup
-
-Follow these instructions to run the project locally.
+## 9. Getting Started
 
 ### Prerequisites
 
-Ensure the following tools are installed:
+| Requirement | Version |
+|---|---|
+| Python | 3.10 or higher |
+| Node.js | 18 or higher |
+| npm | 9 or higher |
+| Gemini API Key | [Google AI Studio](https://aistudio.google.com/) |
 
-- Python 3.10+
-- Node.js and npm
-- Git
-- Google Gemini API Key
-
-### Step 1: Clone the Repository
+### 9.1 Clone the Repository
 
 ```bash
 git clone https://github.com/Mymudh/enterprise-document-intelligence.git
-```
-
-Navigate into the project directory:
-
-```bash
 cd enterprise-document-intelligence
 ```
 
-### Step 2: Backend Setup
-
-Navigate to the backend directory:
+### 9.2 Backend Setup
 
 ```bash
 cd backend
-```
 
-Create a virtual environment:
-
-```bash
+# Create and activate a virtual environment
 python -m venv venv
-```
 
-Activate the environment on Windows:
-
-```bash
+# Windows
 venv\Scripts\activate
-```
+# macOS / Linux
+source venv/bin/activate
 
-Install the backend dependencies:
-
-```bash
+# Install dependencies
 pip install -r requirements.txt
 ```
 
-### Step 3: Configure Environment Variables
-
-Create a `.env` file in the appropriate backend configuration directory.
-
-```env
-GEMINI_API_KEY=your_gemini_api_key
-```
-
-Replace the placeholder with your actual API key. Never commit API keys or secrets to GitHub.
-
-### Step 4: Run the Backend
-
-Start the FastAPI server using the project's configured application entry point.
+Create a `.env` file in `backend/` (see [Configuration](#10-configuration)), then start the server:
 
 ```bash
-uvicorn main:app --reload
+uvicorn main:app --reload --port 8000
 ```
 
-### Step 5: Frontend Setup
+API available at `http://localhost:8000` · Interactive docs at `http://localhost:8000/docs`.
 
-Open another terminal and navigate to the frontend directory:
+### 9.3 Frontend Setup
 
 ```bash
 cd frontend
-```
-
-Install dependencies:
-
-```bash
 npm install
-```
-
-Start the development server:
-
-```bash
 npm run dev
 ```
 
-The frontend and backend should now be available through their configured local development addresses.
+Frontend available at `http://localhost:5173`.
 
 ---
 
-## RAG Architecture
+## 10. Configuration
 
-Retrieval-Augmented Generation combines information retrieval with large language models.
+### Backend `.env`
 
-Instead of relying only on the knowledge stored inside an LLM, RAG retrieves relevant information from external documents and provides it as context for response generation.
+```env
+# LLM provider
+GOOGLE_API_KEY=your_gemini_api_key_here
+MODEL_NAME=gemini-1.5-flash
+FALLBACK_MODEL_NAME=gemini-1.5-flash-8b
 
-### Main Components
+# RAG settings
+CHUNK_SIZE=1000
+CHUNK_OVERLAP=200
+TOP_K=4
 
-**1. Document Loader**
+# Server
+HOST=0.0.0.0
+PORT=8000
+ALLOWED_ORIGINS=http://localhost:5173,https://ai-document-chat-rag.vercel.app
+```
 
-Loads and extracts content from uploaded PDF documents.
+### Frontend `.env`
 
-**2. Text Splitter**
+```env
+VITE_API_BASE_URL=http://localhost:8000
+```
 
-Divides large documents into smaller chunks to improve retrieval efficiency.
+| Variable | Description | Required |
+|---|---|---|
+| `GOOGLE_API_KEY` | Google Gemini API key | Yes |
+| `MODEL_NAME` | Primary Gemini model | No |
+| `FALLBACK_MODEL_NAME` | Model used if the primary fails | No |
+| `CHUNK_SIZE` | Characters per text chunk | No |
+| `CHUNK_OVERLAP` | Overlap between chunks | No |
+| `TOP_K` | Number of chunks retrieved per question | No |
+| `ALLOWED_ORIGINS` | Allowed CORS origins | Yes |
+| `VITE_API_BASE_URL` | Backend URL used by the frontend | Yes |
 
-**3. Embedding Model**
-
-Transforms text into numerical vectors that capture semantic meaning.
-
-**4. Vector Database**
-
-FAISS stores and searches document embeddings efficiently.
-
-**5. Retriever**
-
-Identifies relevant document chunks based on the user's question.
-
-**6. Large Language Model**
-
-Google Gemini uses the retrieved context to generate natural-language responses.
-
-### Benefits of RAG
-
-- Improves responses using external document knowledge.
-- Enables semantic information retrieval.
-- Reduces dependence on the LLM's pretrained knowledge.
-- Supports document-specific question answering.
-- Makes enterprise knowledge more accessible.
-
----
-
-## API and Backend
-
-FastAPI provides the backend infrastructure for communication between the frontend and AI processing components.
-
-The backend is responsible for:
-
-- Receiving document uploads.
-- Processing document content.
-- Managing embedding generation.
-- Performing vector similarity searches.
-- Connecting to Google Gemini.
-- Generating context-aware answers.
-- Returning structured responses to the frontend.
-
-## Security Considerations
-
-- Store API keys in environment variables.
-- Exclude `.env` files from version control.
-- Validate uploaded document types.
-- Handle API errors and invalid requests.
-- Avoid exposing sensitive document information.
-- Apply appropriate file-size and access restrictions.
-
-## Future Enhancements
-
-The project can be extended with the following capabilities:
-
-- Multi-document knowledge retrieval.
-- Support for additional document formats.
-- Advanced document classification.
-- Hybrid search combining keyword and semantic retrieval.
-- RAG evaluation and response quality measurement.
-- Source citations and page-level references.
-- Conversation memory and session management.
-- Role-based access control.
-- Enterprise-scale document management.
-- Cloud deployment and scalable infrastructure.
-
-## Deployment
-
-**GitHub Repository:**  
-https://github.com/Mymudh/enterprise-document-intelligence
-
-**Live Application:**  
-https://ai-document-chat-rag.vercel.app/
-
-## Skills Demonstrated
-
-- Python Programming
-- Generative AI
-- Large Language Models (LLMs)
-- Retrieval-Augmented Generation (RAG)
-- Natural Language Processing (NLP)
-- Semantic Search
-- Vector Embeddings
-- FAISS Vector Search
-- FastAPI Backend Development
-- React Application Development
-- REST API Integration
-- Git and GitHub
-
-## Author
-
-**Shaik Maimood**
-
-AI/ML Engineer | Generative AI | LLMs | RAG | AI Agents
-
-- GitHub: https://github.com/Mymudh
+> Never commit `.env` files. They are excluded through `.gitignore`.
 
 ---
 
-<p align="center">
+## 11. API Reference
 
-**Enterprise Document Intelligence**
+> Endpoint names are illustrative. Update them to match your routes. Full interactive docs are available at `/docs` (Swagger UI) and `/redoc`.
 
-*Bridging the gap between unstructured documents and intelligent knowledge retrieval.*
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/health` | Service health check |
+| `POST` | `/api/upload` | Upload and index a document |
+| `POST` | `/api/chat` | Ask a question about the indexed documents |
 
-</p>
+### Example Request
+
+```http
+POST /api/chat
+Content-Type: application/json
+```
+
+```json
+{
+  "question": "What are the termination clauses in this contract?"
+}
+```
+
+### Example Response
+
+```json
+{
+  "status": "success",
+  "answer": "The contract allows termination with 30 days written notice by either party, or immediately in case of material breach.",
+  "sources": [
+    { "page": 7, "snippet": "Either party may terminate this agreement upon thirty (30) days written notice..." }
+  ]
+}
+```
+
+---
+
+## 12. Usage Examples
+
+| Use Case | Example Question |
+|---|---|
+| **Contracts** | "What are the payment terms and penalties?" |
+| **Policies** | "What is the leave policy for new employees?" |
+| **Research Papers** | "Summarize the methodology and key findings." |
+| **Technical Manuals** | "How do I reset the device to factory settings?" |
+| **Reports** | "List the main risks mentioned in this report." |
+
+---
+
+## 13. Design Decisions
+
+| Decision | Reason |
+|---|---|
+| **RAG instead of fine-tuning** | No retraining needed; documents can be updated instantly. |
+| **FAISS vector store** | Fast, lightweight, and runs locally without extra infrastructure. |
+| **Overlapping chunks** | Preserves context across chunk boundaries for better retrieval. |
+| **Grounded prompts** | The model is instructed to answer only from retrieved context to limit hallucination. |
+| **Model fallback** | Keeps the service responsive if the primary model fails or is rate-limited. |
+| **Separate frontend and backend** | Independent scaling and deployment of each tier. |
+
+---
+
+## 14. Deployment
+
+```mermaid
+flowchart LR
+    DEV[Developer Push] --> GH[(GitHub Repository)]
+    GH --> VCL[Vercel<br/>Frontend Hosting]
+    GH --> BE[Backend Host<br/>Render / Railway / Cloud Run]
+    VCL <-->|REST API| BE
+    BE --> GEM[(Google Gemini API)]
+    BE --> VS[(FAISS Index)]
+```
+
+| Component | Suggested Platform |
+|---|---|
+| Frontend | Vercel (live deployment configured) |
+| Backend | Render, Railway, Google Cloud Run, or any container host |
+| Vector Store | Local FAISS index; consider a managed vector DB at scale |
+
+### Optional: Docker
+
+```dockerfile
+FROM python:3.11-slim
+WORKDIR /app
+COPY backend/requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY backend/ .
+EXPOSE 8000
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+```
+
+---
+
+## 15. Roadmap
+
+- [x] PDF upload and processing
+- [x] RAG-based document chat
+- [x] FAISS semantic search
+- [x] React + TypeScript web interface
+- [ ] Support for DOCX, TXT, and web page sources
+- [ ] Multi-document and workspace management
+- [ ] Citations with page-level highlighting
+- [ ] Streaming responses
+- [ ] Persistent vector storage and managed vector DB support
+- [ ] User authentication and per-user document access
+- [ ] Evaluation dashboard for retrieval and answer quality
+
+---
+
+## 16. Contributing
+
+Contributions are welcome.
+
+1. **Fork** the repository
+2. **Create** a feature branch
+   ```bash
+   git checkout -b feature/your-feature-name
+   ```
+3. **Commit** your changes
+   ```bash
+   git commit -m "feat: add your feature"
+   ```
+4. **Push** to your branch
+   ```bash
+   git push origin feature/your-feature-name
+   ```
+5. **Open** a Pull Request
+
+Please follow [Conventional Commits](https://www.conventionalcommits.org/) and keep pull requests focused.
+
+---
+
+## 17. Security & Privacy
+
+- API keys are loaded from environment variables and never hard-coded.
+- Uploaded documents may contain sensitive data; deploy with access controls and HTTPS in production.
+- Document text is sent to the LLM provider as context. Review your provider's data policy before processing confidential files.
+- Always verify critical answers against the source document.
+
+To report a vulnerability, open a private security advisory under the **Security** tab of this repository.
+
+---
+
+## 18. License
+
+This project is licensed under the **MIT License**. See the `LICENSE` file for details.
+
+---
+
+## 19. Author
+
+**Mymudh**
+
+- GitHub: [@Mymudh](https://github.com/Mymudh)
+
+<div align="center">
+
+If you find this project useful, please consider giving it a ⭐
+
+</div>
