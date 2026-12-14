@@ -49,12 +49,6 @@ type Message = {
   sources?: string[]
 }
 
-type SearchResult = {
-  text: string
-  source: string
-  page: number
-  score: number
-}
 
 function App() {
   const [page, setPage] = useState<Page>("home")
@@ -68,13 +62,7 @@ function App() {
   const [messages, setMessages] = useState<Message[]>([])
 
   const [question, setQuestion] = useState("")
-  const [searchQuery, setSearchQuery] = useState("")
-
-  const [searchResults, setSearchResults] =
-    useState<SearchResult[]>([])
-
   const [uploading, setUploading] = useState(false)
-  const [searching, setSearching] = useState(false)
   const [thinking, setThinking] = useState(false)
 
   const [summary, setSummary] = useState("")
@@ -372,7 +360,6 @@ function App() {
       setChunks(data.chunks || 0)
       setPages(data.pages || 0)
 
-      setSearchResults([])
       setMessages([])
 
       setPage("workspace")
@@ -402,77 +389,6 @@ function App() {
       if (fileInputRef.current) {
         fileInputRef.current.value = ""
       }
-    }
-  }
-
-  async function searchDocuments() {
-    const query = searchQuery.trim()
-
-    if (!query) {
-      setError(
-        "Enter something to search."
-      )
-      return
-    }
-
-    if (!documents.length) {
-      setError(
-        "Upload a PDF before searching."
-      )
-      return
-    }
-
-    if (!sessionId) {
-      setError(
-        "Session is not available."
-      )
-      return
-    }
-
-    setSearching(true)
-    setError("")
-    setSearchResults([])
-
-    try {
-      const response = await fetch(
-        `${API}/search`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({
-            session_id: sessionId,
-            query,
-            top_k: 8
-          })
-        }
-      )
-
-      const data = await response.json()
-
-      if (!response.ok) {
-        throw new Error(
-          data.detail || "Search failed."
-        )
-      }
-
-      setSearchResults(
-        data.results || []
-      )
-    } catch (err) {
-      console.error(
-        "Search error:",
-        err
-      )
-
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Search failed."
-      )
-    } finally {
-      setSearching(false)
     }
   }
 
@@ -539,13 +455,24 @@ function App() {
         )
       }
 
-      setMessages(prev => [
+      const normalizedSources: string[] = Array.isArray(data.sources)
+        ? Array.from(
+            new Set<string>(
+              (data.sources as unknown[])
+                .filter((source): source is string =>
+                  typeof source === "string" && source.trim().length > 0
+                )
+                .map(source => source.trim())
+            )
+          )
+        : []
+
+      setMessages((prev: Message[]): Message[] => [
         ...prev,
         {
           role: "assistant",
-          text: data.answer,
-          sources:
-            data.sources || []
+          text: String(data.answer ?? "No answer was returned."),
+          sources: normalizedSources
         }
       ])
     } catch (err) {
@@ -642,8 +569,6 @@ function App() {
       setChunks(0)
       setPages(0)
       setMessages([])
-      setSearchResults([])
-      setSearchQuery("")
       setQuestion("")
       setSummary("")
       setShowSummary(false)
@@ -1588,126 +1513,6 @@ function App() {
 
             </div>
 
-            <div className="search-board">
-
-              <div className="search-title">
-                <div>
-                  <span className="eyebrow">
-                    DOCUMENT SEARCH
-                  </span>
-
-                  <h2>
-                    Search inside your documents
-                  </h2>
-                </div>
-
-                <Search size={20} />
-              </div>
-
-              <div className="search-input-wrap">
-
-                <Search size={20} />
-
-                <input
-                  value={searchQuery}
-                  onChange={event =>
-                    setSearchQuery(
-                      event.target.value
-                    )
-                  }
-                  onKeyDown={event => {
-                    if (
-                      event.key ===
-                      "Enter"
-                    ) {
-                      searchDocuments()
-                    }
-                  }}
-                  placeholder="Search for anything in your PDFs..."
-                  disabled={
-                    searching ||
-                    !documents.length
-                  }
-                />
-
-                <button
-                  onClick={
-                    searchDocuments
-                  }
-                  disabled={
-                    searching ||
-                    !searchQuery.trim() ||
-                    !documents.length
-                  }
-                >
-                  {searching
-                    ? "Searching..."
-                    : "Search"}
-                </button>
-
-              </div>
-
-              {searchResults.length > 0 && (
-                <div className="search-results">
-
-                  <div className="results-heading">
-                    <span>
-                      Relevant passages
-                    </span>
-
-                    <span>
-                      {searchResults.length} results
-                    </span>
-                  </div>
-
-                  {searchResults.map(
-                    (result, index) => (
-                      <div
-                        className="search-result"
-                        key={`${result.source}-${result.page}-${index}`}
-                      >
-
-                        <div className="result-icon">
-                          <FileText size={18} />
-                        </div>
-
-                        <div className="result-content">
-
-                          <div className="result-meta">
-
-                            <strong>
-                              {result.source}
-                            </strong>
-
-                            <span>
-                              Page {result.page}
-                            </span>
-
-                            <span>
-                              {Math.round(
-                                result.score *
-                                  100
-                              )}
-                              % match
-                            </span>
-
-                          </div>
-
-                          <p>
-                            {result.text}
-                          </p>
-
-                        </div>
-
-                      </div>
-                    )
-                  )}
-
-                </div>
-              )}
-
-            </div>
-
             <div className="chat-panel">
 
               <div className="chat-panel-head">
@@ -1816,21 +1621,17 @@ function App() {
                       <div className="message-bubble">
 
                         <div className="message-text">
-                          {message.text}
+                          <MarkdownText text={message.text} />
                         </div>
 
                         {message.sources
                           ?.length ? (
                           <div className="message-sources">
 
-                            {message.sources.map(
+                            {[...new Set(message.sources)].map(
                               source => (
-                                <span
-                                  key={source}
-                                >
-                                  <FileText
-                                    size={12}
-                                  />
+                                <span key={source}>
+                                  <FileText size={12} />
                                   {source}
                                 </span>
                               )
@@ -2219,6 +2020,23 @@ function WorkflowStep({
   )
 }
 
+function renderInlineMarkdown(value: string): ReactNode[] {
+  return value
+    .split(/(\*\*.*?\*\*|`.*?`)/g)
+    .filter(Boolean)
+    .map((part, index) => {
+      if (part.startsWith("**") && part.endsWith("**")) {
+        return <strong key={index}>{part.slice(2, -2)}</strong>
+      }
+
+      if (part.startsWith("`") && part.endsWith("`")) {
+        return <code key={index}>{part.slice(1, -1)}</code>
+      }
+
+      return <span key={index}>{part}</span>
+    })
+}
+
 function MarkdownText({
   text
 }: {
@@ -2229,45 +2047,43 @@ function MarkdownText({
       {text
         .split("\n")
         .map((line, index) => {
+          const trimmed = line.trim()
 
-          const clean =
-            line.replace(
-              /^#+\s*/,
-              ""
-            )
+          if (!trimmed) {
+            return <br key={index} />
+          }
 
-          if (
-            line.startsWith("#")
-          ) {
+          if (trimmed.startsWith("#")) {
             return (
               <h3 key={index}>
-                {clean}
+                {renderInlineMarkdown(trimmed.replace(/^#+\s*/, ""))}
               </h3>
             )
           }
 
-          if (
-            line
-              .trim()
-              .startsWith("-")
-          ) {
+          if (/^[-*]\s+/.test(trimmed)) {
             return (
               <p key={index}>
-                •{" "}
-                {line
-                  .trim()
-                  .slice(1)
-                  .trim()}
+                <span aria-hidden="true">• </span>
+                {renderInlineMarkdown(trimmed.replace(/^[-*]\s+/, ""))}
               </p>
             )
           }
 
-          return line.trim() ? (
+          if (/^\d+[.)]\s+/.test(trimmed)) {
+            const number = trimmed.match(/^\d+[.)]/)?.[0]
+            return (
+              <p key={index}>
+                <strong>{number} </strong>
+                {renderInlineMarkdown(trimmed.replace(/^\d+[.)]\s+/, ""))}
+              </p>
+            )
+          }
+
+          return (
             <p key={index}>
-              {line}
+              {renderInlineMarkdown(trimmed)}
             </p>
-          ) : (
-            <br key={index} />
           )
         })}
     </div>
@@ -2275,3 +2091,4 @@ function MarkdownText({
 }
 
 export default App
+
