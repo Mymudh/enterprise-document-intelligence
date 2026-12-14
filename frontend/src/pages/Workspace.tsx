@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import type { ChangeEvent } from "react";
+
 import {
   CheckCircle2,
   FileText,
@@ -7,12 +9,21 @@ import {
   X,
 } from "lucide-react";
 
-const API_URL = "http://127.0.0.1:8000";
+const API_URL = (
+  import.meta.env.VITE_API_URL ||
+  "http://127.0.0.1:8000"
+)
+  .replace(/\/+$/, "")
+  .replace(/\/api$/, "");
 
 type DocumentItem = {
   name: string;
   pages: number;
   chunks: number;
+};
+
+type ApiError = {
+  detail?: string;
 };
 
 export default function Workspace() {
@@ -21,16 +32,31 @@ export default function Workspace() {
   const [sessionId, setSessionId] = useState("");
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
   const [uploading, setUploading] = useState(false);
+  const [backendConnected, setBackendConnected] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
   useEffect(() => {
-    createSession();
+    initializeWorkspace();
   }, []);
 
-  const createSession = async () => {
+  const initializeWorkspace = async () => {
+    setError("");
+
     try {
-      const savedSession = localStorage.getItem("documind_session");
+      const healthResponse = await fetch(
+        `${API_URL}/api/health`
+      );
+
+      if (!healthResponse.ok) {
+        throw new Error("Backend is unavailable.");
+      }
+
+      setBackendConnected(true);
+
+      const savedSession = localStorage.getItem(
+        "documind_session"
+      );
 
       if (savedSession) {
         setSessionId(savedSession);
@@ -38,31 +64,48 @@ export default function Workspace() {
         return;
       }
 
-      const response = await fetch(`${API_URL}/api/session`, {
-        method: "POST",
-      });
+      await createNewSession();
+    } catch (err) {
+      setBackendConnected(false);
 
-      if (!response.ok) {
-        throw new Error("Unable to create session");
-      }
-
-      const data = await response.json();
-
-      localStorage.setItem("documind_session", data.session_id);
-      setSessionId(data.session_id);
-
-      await loadDocuments(data.session_id);
-    } catch {
       setError(
-        "Cannot connect to DocuMind backend. Make sure FastAPI is running on port 8000."
+        err instanceof Error
+          ? err.message
+          : "Unable to connect to DocuMind AI."
       );
     }
+  };
+
+  const createNewSession = async () => {
+    const response = await fetch(
+      `${API_URL}/api/session`,
+      {
+        method: "POST",
+      }
+    );
+
+    if (!response.ok) {
+      throw new Error("Unable to create a workspace session.");
+    }
+
+    const data = await response.json();
+
+    const newSessionId = data.session_id;
+
+    localStorage.setItem(
+      "documind_session",
+      newSessionId
+    );
+
+    setSessionId(newSessionId);
+
+    await loadDocuments(newSessionId);
   };
 
   const loadDocuments = async (id: string) => {
     try {
       const response = await fetch(
-        `${API_URL}/api/documents?session_id=${id}`
+        `${API_URL}/api/documents?session_id=${encodeURIComponent(id)}`
       );
 
       if (!response.ok) {
@@ -78,7 +121,7 @@ export default function Workspace() {
   };
 
   const handleFileChange = async (
-    event: React.ChangeEvent<HTMLInputElement>
+    event: ChangeEvent<HTMLInputElement>
   ) => {
     const file = event.target.files?.[0];
 
@@ -95,18 +138,23 @@ export default function Workspace() {
     setError("");
     setSuccess("");
 
-    if (file.type !== "application/pdf") {
-      setError("Please select a PDF file.");
+    if (
+      file.type !== "application/pdf" &&
+      !file.name.toLowerCase().endsWith(".pdf")
+    ) {
+      setError("Please select a PDF document.");
       return;
     }
 
     if (file.size > 20 * 1024 * 1024) {
-      setError("PDF size must be less than 20 MB.");
+      setError("PDF size must not exceed 20 MB.");
       return;
     }
 
     if (!sessionId) {
-      setError("Session is not ready. Please try again.");
+      setError(
+        "Your workspace is not ready. Please refresh the page."
+      );
       return;
     }
 
@@ -115,7 +163,7 @@ export default function Workspace() {
     try {
       const formData = new FormData();
 
-      formData.append("file", file);
+      formData.append("files", file);
       formData.append("session_id", sessionId);
 
       const response = await fetch(
@@ -126,13 +174,19 @@ export default function Workspace() {
         }
       );
 
-      const data = await response.json();
+      const data: ApiError = await response
+        .json()
+        .catch(() => ({}));
 
       if (!response.ok) {
-        throw new Error(data.detail || "Upload failed");
+        throw new Error(
+          data.detail || "PDF upload failed."
+        );
       }
 
-      setSuccess(`${file.name} uploaded successfully.`);
+      setSuccess(
+        `${file.name} uploaded and indexed successfully.`
+      );
 
       await loadDocuments(sessionId);
     } catch (err) {
@@ -150,10 +204,16 @@ export default function Workspace() {
     fileInputRef.current?.click();
   };
 
+  const clearMessages = () => {
+    setError("");
+    setSuccess("");
+  };
+
   return (
     <div className="workspace-page">
 
       <div className="workspace-header">
+
         <div>
           <span className="workspace-eyebrow">
             DOCUMIND AI WORKSPACE
@@ -162,35 +222,57 @@ export default function Workspace() {
           <h1>Document Workspace</h1>
 
           <p>
-            Upload your PDF documents and prepare them for
-            AI-powered question answering.
+            Upload your PDF documents and prepare them
+            for AI-powered question answering.
           </p>
         </div>
 
         <div className="workspace-status">
-          <span className="workspace-status-dot" />
-          Backend Connected
+          <span
+            className="workspace-status-dot"
+            style={{
+              background: backendConnected
+                ? "#22c55e"
+                : "#ef4444",
+            }}
+          />
+
+          {backendConnected
+            ? "Backend Connected"
+            : "Backend Offline"}
         </div>
+
       </div>
 
       {error && (
         <div className="workspace-alert workspace-alert-error">
+
           <span>{error}</span>
 
-          <button onClick={() => setError("")}>
+          <button
+            type="button"
+            onClick={clearMessages}
+          >
             <X size={17} />
           </button>
+
         </div>
       )}
 
       {success && (
         <div className="workspace-alert workspace-alert-success">
+
           <CheckCircle2 size={18} />
+
           <span>{success}</span>
 
-          <button onClick={() => setSuccess("")}>
+          <button
+            type="button"
+            onClick={clearMessages}
+          >
             <X size={17} />
           </button>
+
         </div>
       )}
 
@@ -203,24 +285,30 @@ export default function Workspace() {
         <h2>Upload a PDF document</h2>
 
         <p>
-          Upload a PDF and DocuMind AI will extract its text,
-          split it into chunks, generate embeddings, and index
-          it for semantic search.
+          Upload a PDF and DocuMind AI will extract
+          its text, split it into chunks, generate
+          embeddings, and index it for semantic search.
         </p>
 
         <button
+          type="button"
           className="workspace-upload-button"
           onClick={openFilePicker}
-          disabled={uploading}
+          disabled={uploading || !backendConnected}
         >
           {uploading ? (
             <>
-              <Loader2 size={19} className="workspace-spinner" />
+              <Loader2
+                size={19}
+                className="workspace-spinner"
+              />
+
               Processing PDF...
             </>
           ) : (
             <>
               <Upload size={19} />
+
               Upload PDF
             </>
           )}
@@ -229,7 +317,7 @@ export default function Workspace() {
         <input
           ref={fileInputRef}
           type="file"
-          accept="application/pdf"
+          accept=".pdf,application/pdf"
           onChange={handleFileChange}
           hidden
         />
@@ -243,6 +331,7 @@ export default function Workspace() {
       <section className="workspace-documents">
 
         <div className="workspace-section-header">
+
           <div>
             <span className="workspace-eyebrow">
               YOUR DOCUMENTS
@@ -253,24 +342,34 @@ export default function Workspace() {
 
           <span className="workspace-count">
             {documents.length}{" "}
-            {documents.length === 1 ? "document" : "documents"}
+            {documents.length === 1
+              ? "document"
+              : "documents"}
           </span>
+
         </div>
 
         {documents.length === 0 ? (
+
           <div className="workspace-empty">
+
             <FileText size={35} />
 
             <h3>No documents yet</h3>
 
             <p>
-              Upload your first PDF to start using DocuMind AI.
+              Upload your first PDF to start using
+              DocuMind AI.
             </p>
+
           </div>
+
         ) : (
+
           <div className="workspace-document-grid">
 
             {documents.map((document, index) => (
+
               <div
                 className="workspace-document-card"
                 key={`${document.name}-${index}`}
@@ -289,7 +388,9 @@ export default function Workspace() {
 
                 </div>
 
-                <h3>{document.name}</h3>
+                <h3 title={document.name}>
+                  {document.name}
+                </h3>
 
                 <div className="workspace-document-stats">
 
@@ -308,9 +409,11 @@ export default function Workspace() {
                 </div>
 
               </div>
+
             ))}
 
           </div>
+
         )}
 
       </section>
